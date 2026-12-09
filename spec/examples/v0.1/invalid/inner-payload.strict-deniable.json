@@ -1,0 +1,28 @@
+{
+  "unio_version": "0.1.0",
+  "envelope_id": "0194f3a2-7c1b-7000-8a12-9f8e7d6c5b4a",
+  "crypto_profile": "UNIO-PQ-STRICT-1",
+  "sender_did": "did:web:alice.example.org",
+  "device_id": "dev_01",
+  "thread_id": "thr_9f8e7d6c5b4a",
+  "seq_no": 0,
+  "prev_hash": null,
+  "lamport": 1,
+  "timestamp": "2026-12-09T14:00:00Z",
+  "routing_tags": [
+    "financeiro",
+    "projetos"
+  ],
+  "object": {
+    "type": "chat.message",
+    "version": "0.1.0",
+    "native": {
+      "format": "markdown",
+      "body": "Fechado!"
+    },
+    "text_fallback": {
+      "body": "Fechado!"
+    }
+  },
+  "authentication": "deniable"
+}

@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:unio:schema:v0.1:inner-payload",
+  "title": "UNIO inner payload",
+  "description": "JSON projection of the inner payload. Hashes and signatures are computed over its deterministic CBOR encoding (RFC 8949 §4.2) with `signature` removed; floating-point numbers are not allowed anywhere in it. Byte strings are base64url without padding in JSON.",
+  "type": "object",
+  "required": [
+    "unio_version", "envelope_id", "crypto_profile", "sender_did", "device_id", "thread_id",
+    "seq_no", "prev_hash", "lamport", "timestamp", "object", "authentication"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "unio_version": { "const": "0.1.0" },
+    "envelope_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "crypto_profile": { "$ref": "#/$defs/crypto_profile" },
+    "sender_did": { "$ref": "#/$defs/did" },
+    "device_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "thread_id": { "type": "string", "pattern": "^thr_[A-Za-z0-9_-]{4,64}$" },
+    "seq_no": { "description": "Position in the (sender_did, device_id, thread_id) stream; starts at 0 and grows by exactly 1.", "type": "integer", "minimum": 0 },
+    "prev_hash": {
+      "description": "Chain digest of the previous payload of the same stream; null only when seq_no is 0.",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/digest" }]
+    },
+    "lamport": { "description": "Lamport clock used for display order. Sender timestamps are never used to order.", "type": "integer", "minimum": 1 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "routing_tags": { "type": "array", "items": { "type": "string", "maxLength": 64 }, "uniqueItems": true },
+    "object": { "$ref": "#/$defs/typed_object" },
+    "checkpoint": { "$ref": "#/$defs/checkpoint" },
+    "authentication": {
+      "description": "identity_signature: signed with the device identity key (non-repudiable). deniable: authenticated only by MLS group membership.",
+      "enum": ["identity_signature", "deniable"]
+    },
+    "signature": { "$ref": "#/$defs/composite_signature" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "seq_no": { "const": 0 } } },
+      "then": { "properties": { "prev_hash": { "type": "null" } } },
+      "else": { "properties": { "prev_hash": { "$ref": "#/$defs/digest" } } }
+    },
+    {
+      "if": { "properties": { "authentication": { "const": "identity_signature" } } },
+      "then": { "required": ["signature"] },
+      "else": { "not": { "required": ["signature"] } }
+    },
+    {
+      "if": { "properties": { "crypto_profile": { "const": "UNIO-PQ-STRICT-1" } } },
+      "then": { "properties": { "authentication": { "const": "identity_signature" } } }
+    }
+  ],
+  "$defs": {
+    "typed_object": {
+      "description": "Progressive layers: native, then rendered, then text_fallback. text_fallback is mandatory so the most limited client still shows something.",
+      "type": "object",
+      "required": ["type", "version", "text_fallback"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "capabilities_required": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "native": { "description": "Type-specific body, defined per object type in RFC 0002.", "type": "object" },
+        "rendered": {
+          "type": "object",
+          "required": ["media_type", "uri", "merkle_root", "size_bytes"],
+          "additionalProperties": false,
+          "properties": {
+            "media_type": { "type": "string" },
+            "uri": { "type": "string", "pattern": "^unio-blob://" },
+            "merkle_root": { "$ref": "#/$defs/digest" },
+            "size_bytes": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "text_fallback": {
+          "type": "object",
+          "required": ["body"],
+          "additionalProperties": false,
+          "properties": {
+            "body": { "type": "string", "minLength": 1 },
+            "action_url": { "type": "string", "format": "uri" }
+          }
+        }
+      }
+    },
+    "checkpoint": {
+      "description": "Signed head of a stream; lets receivers detect a truncated tail or a fork.",
+      "type": "object",
+      "required": ["chain_key", "crypto_profile", "head_seq_no", "head_hash", "issued_at", "signature"],
+      "additionalProperties": false,
+      "properties": {
+        "chain_key": {
+          "type": "object",
+          "required": ["sender_did", "device_id", "thread_id"],
+          "additionalProperties": false,
+          "properties": {
+            "sender_did": { "$ref": "#/$defs/did" },
+            "device_id": { "type": "string" },
+            "thread_id": { "type": "string" }
+          }
+        },
+        "crypto_profile": { "$ref": "#/$defs/crypto_profile" },
+        "head_seq_no": { "type": "integer", "minimum": 0 },
+        "head_hash": { "$ref": "#/$defs/digest" },
+        "issued_at": { "type": "string", "format": "date-time" },
+        "signature": { "$ref": "#/$defs/composite_signature" }
+      }
+    },
+    "composite_signature": {
+      "description": "Hybrid profiles: ed25519 AND ml_dsa (ML-DSA-65) are both required to verify. Strict profile: ml_dsa (ML-DSA-87) only.",
+      "type": "object",
+      "required": ["profile", "ml_dsa"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": { "$ref": "#/$defs/crypto_profile" },
+        "ed25519": { "$ref": "#/$defs/base64url" },
+        "ml_dsa": { "$ref": "#/$defs/base64url" }
+      },
+      "if": { "properties": { "profile": { "const": "UNIO-PQ-STRICT-1" } } },
+      "then": { "not": { "required": ["ed25519"] } },
+      "else": { "required": ["ed25519"] }
+    },
+    "crypto_profile": { "enum": ["UNIO-PQ-HYBRID-1", "UNIO-CHACHA-HYBRID-1", "UNIO-PQ-STRICT-1"] },
+    "digest": { "type": "string", "pattern": "^(blake3:[0-9a-f]{64}|sha384:[0-9a-f]{96})$" },
+    "did": { "type": "string", "pattern": "^did:(web|unio):[A-Za-z0-9._%:-]+$" },
+    "base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" }
+  }
+}

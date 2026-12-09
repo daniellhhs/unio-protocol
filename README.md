@@ -1,77 +1,124 @@
 # UNIO Protocol (`unio://`)
 
-> Open, neutral, sovereign protocol for unified messaging, real-time calls, verifiable institutional communication and inclusive social feeds with interactive objects.
+> An open, neutral protocol for end-to-end encrypted messaging, verifiable integrity and data portability, built to resist quantum computers from day one.
 
-**Status:** v0.1 draft — specification and a minimal Rust core. Not audited, not production-ready.
+**Status:** v0.1 draft. Specification plus a tested Rust core. **Not audited. Do not protect real data with it yet.**
 
 ## Overview
 
-UNIO lets people, organizations and governments exchange typed, signed, end-to-end encrypted objects across native clients and external channels (e-mail, SMS, webhooks, federated networks) without depending on a country, carrier, phone number or single vendor.
+UNIO lets people, companies and public institutions exchange typed, signed, end-to-end encrypted objects. Identity does not depend on a country, carrier, phone number or single vendor. When a recipient can only be reached through e-mail or SMS, UNIO says so openly and asks the sender first. It never downgrades silently.
+
+v0.1 is deliberately small: identity and routing, a two-part envelope, MLS-based E2EE for 1:1 and groups, an integrity chain that exposes lost, swapped or truncated messages, portable backups, and one reference adapter (e-mail). Calls, payments, social feeds and government alerts are drafted as RFCs for later versions.
 
 ## Core Pillars
 
-1. **Neutral and global** — identities are DIDs (`did:unio:…`) or federated handles (`@user@domain`); the user-signed routing manifest defines channel priority, including SMS/E.164 and e-mail as universal fallbacks.
-2. **Data sovereignty** — the user owns state, social graph, filters and history, exportable as signed, versioned, partial or full backup bundles to several targets at once (local, S3/MinIO, Drive, OneDrive, own VPS).
-3. **Multichannel interoperability** — hybrid groups across native clients and adapters, translating events to each destination's capabilities.
-4. **Living objects with layered fallback** — `native` → `rendered` → `text_fallback`, so no client ever breaks.
-5. **AI-era and post-quantum security** — hybrid classical + PQC cryptography with negotiable profiles.
-6. **Apache-2.0** — all components.
+1. **Neutral identity.** `did:web` identities and `@user@domain` handles, with a user-signed manifest of devices, routes and backup targets.
+2. **Nothing readable in transit.** Relays see only a minimal outer header. Sender, thread, tags and content travel inside the MLS-sealed inner payload.
+3. **Post-quantum hybrid by default.** X-Wing (X25519 + ML-KEM-768) inside MLS, plus composite Ed25519 + ML-DSA-65 signatures.
+4. **Verifiable history.** Per-device chains with signed checkpoints expose gaps, replays, swaps, forks and truncated tails.
+5. **No silent downgrade.** Leaving E2EE needs an explicit, auditable notice for the exact adapter. The strict profile forbids it outright.
+6. **Data sovereignty.** Signed, chunk-verified backup bundles written to the destinations the user chooses.
+7. **Living objects that never break.** Every object has `native` → `rendered` → `text_fallback` layers.
 
 ## Architecture
 
-| Layer | Responsibility |
+```
+ client ── SealedEnvelope ──► unio-node ──► unio-node ──► client
+            │                      │
+            │ outer header         └─► adapter.email (only with a consented downgrade_notice)
+            │ (routing_token, epoch, profile, payload hash/size)
+            │
+            └ payload = MLS( canonical_cbor(InnerPayload) )
+                         sender_did, device_id, thread_id, seq_no, prev_hash,
+                         lamport, tags, typed object, checkpoint, signature
+```
+
+| Layer | v0.1 |
 |---|---|
-| Identity & Routing Manifest | Hybrid identity keys, DID document / `.well-known/unio.json`, per-device delegated keys |
-| Canonical Envelope & Objects | Deterministic JSON (JCS) so every node computes the same digest |
-| Transport & RTC | HTTPS/3 or HTTP/2 + TLS 1.3 between nodes; `call.signal` + WebRTC DTLS-SRTP (P2P or SFU) for audio/video/group calls |
-| Connectors | Isolated bidirectional adapters: SMTP/IMAP, SMS, webhooks, payments, Strava-like sources, ActivityPub/AT Protocol |
+| Identity & routing | `did:web`, handles, signed manifest (`manifest.schema.json`) |
+| Envelope & objects | Outer header + sealed inner payload; deterministic CBOR (RFC 8949 §4.2) |
+| Security | MLS (RFC 9420) with hybrid PQ ciphersuites; composite signatures; integrity chain |
+| Transport | `unio-node` over HTTP/3 (QUIC) with TLS 1.3 |
+| Connectors | E-mail reference adapter |
 
 ## Security & Post-Quantum Cryptography
 
-Profiles (details in [RFC 0003](spec/rfcs/0003-pqc-hybrid-security-and-integrity.md)):
+Each profile fixes exactly one algorithm per function. Full specification: [RFC 0003](spec/rfcs/0003-pqc-hybrid-security-and-integrity.md).
 
-- `UNIO-PQ-HYBRID-1` (default): X25519 + ML-KEM-768, Ed25519 + ML-DSA-65, AEAD, BLAKE3/HKDF-SHA-384.
-- `UNIO-PQ-STRICT-1`: X25519 + ML-KEM-1024, Ed25519 + ML-DSA-87, AES-256-GCM, SHA-384.
-- `UNIO-CONSTRAINED-1`: X25519, Ed25519, ChaCha20-Poly1305, BLAKE3 — downgrade is blocked when the recipient requires PQ.
+| | `UNIO-PQ-HYBRID-1` (default) | `UNIO-CHACHA-HYBRID-1` | `UNIO-PQ-STRICT-1` |
+|---|---|---|---|
+| KEM | X-Wing (X25519 + ML-KEM-768) | X-Wing | ML-KEM-1024 |
+| Signature | Ed25519 **and** ML-DSA-65 | Ed25519 **and** ML-DSA-65 | ML-DSA-87 |
+| AEAD | AES-256-GCM | ChaCha20-Poly1305 | AES-256-GCM |
+| Hash | BLAKE3 | BLAKE3 | SHA-384 |
+| KDF | HKDF-SHA-384 | HKDF-SHA-384 | HKDF-SHA-384 |
+| Consented downgrade | allowed | allowed | forbidden |
+| Deniable messages | allowed | allowed | forbidden |
 
-Integrity: per-thread monotonic `seq_no`, `prev_hash` chain (BLAKE3), `payload_hash`, Merkle chunk tree for blobs and backups, and domain-bound institutional signatures with timestamp proof. Groups use an MLS-style epoch tree for forward secrecy and post-compromise security.
+`UNIO-PQ-STRICT-1` uses only FIPS-approved primitives at CNSA 2.0 levels, for institutions and audit trails.
+
+**Integrity chain.** Each `(sender_did, device_id, thread_id)` stream has a `seq_no` that grows by one and a `prev_hash` that links to the previous payload. Signed checkpoints announce each stream's head, which exposes a dropped tail or a forked history. Display order uses `(lamport, sender_did, device_id, envelope_id)`, never the sender's clock.
+
+**Deniability is a choice.** Personal conversations can be `deniable`: authenticated by MLS but carrying no identity signature anyone could show to outsiders. Institutional messages are always `identity_signature`.
+
+**Merkle chunk tree.** Attachments and backups are verified chunk by chunk against a signed root, so only damaged chunks are sent again.
 
 ## Typed Objects & Progressive Fallback
 
-`chat.message`, `call.signal`, `payment.request`, `board.interactive`, `social.activity`, `gov.alert`, `gov.notice`. Every object carries a `text_fallback`, so even an SMS gateway can deliver it.
+| Layer | For |
+|---|---|
+| `native` | Clients that understand the object type |
+| `rendered` | Clients that do not: an image or document by Merkle root |
+| `text_fallback` | Required. SMS, e-mail and minimal clients |
+
+v0.1 ships `chat.message`. `payment.request` (intent only; settlement stays with a regulated provider), `board.interactive`, `social.activity`, `call.signal` and `gov.*` are drafted in RFCs 0002, 0004 and 0006.
 
 ## Repository Layout
 
 ```
-LICENSE  README.md  CONTRIBUTING.md  SECURITY.md
-spec/    RFCs and JSON Schemas (Draft 2020-12) — schemas/v0.1/{envelope,manifest}.schema.json
-core/    Rust crate unio-core: envelope, hash chain, signatures
-node/    (planned) routing, federation, signaling, queues
-connectors/ (planned) adapter SDK and first connectors
-hub/     (planned) unified inbox client
+unio-protocol/
+├── LICENSE                 Apache License 2.0
+├── spec/
+│   ├── rfcs/               0001 identity · 0002 envelope/objects · 0003 security (full draft)
+│   │                       0004 calls · 0005 backups · 0006 public alerts (outlines)
+│   ├── schemas/v0.1/       outer-envelope · inner-payload · manifest (JSON Schema 2020-12)
+│   ├── examples/v0.1/      valid documents, plus invalid/ documents that must be rejected
+│   └── scripts/            validate_examples.py
+├── core/                   unio-core (Rust): canonical CBOR, profiles, composite signatures,
+│                           envelope, integrity chain, checkpoints, ordering, Merkle tree
+├── node/                   (next) routing, federation, delivery queues: Rust, axum + quinn
+├── connectors/             (next) adapter SDK and the e-mail reference adapter
+└── hub/                    (later) unified inbox client
 ```
 
-Core stack: **Rust** (memory safety, one codebase compiled to WASM, Android/iOS via FFI, desktop). `node/` is planned in Rust (tokio + axum + quinn).
+### Stack
+
+- **`core/`: Rust.** Memory safety and one codebase for every platform: Android and iOS through `uniffi`, web through `wasm`, desktop and servers natively. Crypto from the RustCrypto and dalek crates (`ml-dsa`, `ed25519-dalek`, `blake3`, `sha2`); MLS through `openmls`.
+- **`node/`: Rust** with `axum` (HTTP) and `quinn` (QUIC / HTTP/3). It shares the envelope, profile and chain validation code with `core/`.
 
 ## Quickstart
 
-```
-cargo test -p unio-core
+```bash
+cargo test -p unio-core                          # 34 tests: canonical CBOR, signatures, downgrade rules, chain, Merkle
+cargo clippy -p unio-core --all-targets -- -D warnings
+pip install jsonschema && python3 spec/scripts/validate_examples.py
 ```
 
 ## Roadmap
 
-- **v0.1** — spec draft, envelope + manifest schemas, core hash chain and Ed25519 signing.
-- **v0.2** — hybrid KEM, ML-DSA dual signatures, Merkle chunk tree, backup bundle format.
-- **v0.3** — `unio-node` with federation and delivery queues.
-- **v0.4** — connectors (e-mail, SMS, webhook) and `call.signal` with SFU.
-- **v0.5** — `hub` client, MLS-style groups, payments and `gov.*` verification.
-- **v1.0** — security audit, stable wire format, conformance suite.
+| Version | Content |
+|---|---|
+| **v0.1** | Spec draft, schemas, `unio-core`: canonical CBOR, profiles, composite signatures, envelope, chain, checkpoints, Merkle tree ✅ · MLS sealing on `openmls` · backup bundle format |
+| **v0.2** | `unio-node`: mailboxes, routing tokens, federation over HTTP/3, delivery receipts |
+| **v0.3** | E-mail reference adapter with consented downgrade · key transparency for manifests · `uniffi`/`wasm` bindings |
+| **v0.4** | `call.signal`, WebRTC + SFrame group calls (RFC 0004) |
+| **v0.5** | `hub` client · `payment.request` intents · `gov.*` alerts (RFC 0006) |
+| **v1.0** | External cryptographic audit, frozen wire format, conformance test suite |
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Vulnerabilities: [SECURITY.md](SECURITY.md).
+Protocol changes go through an RFC. Code changes need tests. See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately: [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE). Every source file carries `SPDX-License-Identifier: Apache-2.0`.
