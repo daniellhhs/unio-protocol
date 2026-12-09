@@ -1,7 +1,7 @@
 # Context Map — unio-protocol
 
 Mapa determinístico enxuto (~2,5-3 KB) para eliminar releituras por subagentes.
-- Pastas: `connectors`, `core`, `docs`, `hub`, `node`, `spec`
+- Pastas: `connectors`, `core`, `docs`, `hub`, `node`, `spec`, `target`
 
 ## 1. Módulos e Endpoints HTTP
 - nenhum

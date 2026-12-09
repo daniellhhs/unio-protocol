@@ -41,6 +41,8 @@ UNIO does not design new cryptography. It composes published standards:
 
 The MLS ciphersuites that carry X-Wing and ML-KEM are being standardised in the IETF MLS working group. Until a final codepoint exists, UNIO nodes negotiate them under the private-use range of the MLS ciphersuite registry and MUST NOT interoperate with non-UNIO MLS deployments on those codepoints.
 
+**Interim suite (v0.1).** The reference implementation runs MLS on `openmls` 0.8 with the libcrux provider. Both hybrid profiles use `MLS_256_XWING_CHACHA20POLY1305_SHA256_Ed25519` (0x004D): the KEM is X-Wing as specified, while the AEAD and KDF *inside MLS* are ChaCha20-Poly1305 and SHA-256 until the draft suite matching `UNIO-PQ-HYBRID-1` (0x0011, ML-KEM-768 + X25519, AES-256-GCM, SHA-384) ships in a stable release. `UNIO-PQ-STRICT-1` has no stable MLS suite yet, so sealing under it fails. Chain, Merkle and identity signatures already follow each profile exactly. See `docs/adr/0001-mls-sealing-openmls-xwing.md`.
+
 ## 3. Cryptographic profiles
 
 A profile fixes **exactly one** algorithm per function. There is no "or" inside a profile; a different algorithm means a different profile.
@@ -84,6 +86,11 @@ Rules:
 2. When `confidentiality = public` (e.g. a civil-defence alert, RFC 0006), `payload` is the canonical inner payload in the clear. It is still signed and chained.
 3. `payload_hash = H(payload)` and `payload_size_bytes` let every hop detect corruption without being able to read the payload. `H` is the profile's hash.
 4. After opening the payload, the receiver MUST check that `envelope_id`, `crypto_profile` and `unio_version` in the inner payload equal those of the outer header. This stops a relay from moving a valid payload into a different header.
+5. The receiver MUST check that the outer `epoch` equals the epoch of the MLS message.
+6. The MLS credential of a device is `sender_did#device_id`. After opening, the receiver MUST check that the MLS-authenticated sender equals `sender_did#device_id` of the inner payload; otherwise one group member could write into another member's stream (see `docs/adr/0002-mls-credential-binds-sender.md`). A group MUST NOT hold two leaves with the same identity, and `device_id` MUST NOT contain `#`.
+7. The inner payload's `crypto_profile` MUST equal the profile of the group it was opened in (§3). A payload under any other profile is rejected, even if its signature verifies.
+8. A receiver MUST check every signature in the payload, including an embedded checkpoint's, before the payload advances the chain (§9.3), so a rejected envelope never consumes a `seq_no`.
+9. `public` envelopes are never opened as conversation messages; they follow RFC 0006. Otherwise a member could re-wrap a private, signed payload as if its author had published it.
 
 ## 5. Key agreement and group state
 
@@ -234,7 +241,7 @@ root   = H(0x02 || chunk_count as u64 big-endian || top)
 
 ## 12. Conformance
 
-`unio-core` implements §§3, 4 (structure, not MLS sealing), 6, 7, 8, 9, 10 and 11 and tests each rule in `core/tests/`. MLS group state and payload sealing are the next milestone (§5).
+`unio-core` implements §§3, 4, 5 (group creation, adding members by KeyPackage, sealing and opening; Commit processing by other members and periodic Updates are next), 6, 7, 8, 9, 10 and 11, and tests each rule in `core/tests/`. `cargo run -p unio-core --example demo_conversa` walks through §§4, 7, 9, 10 and 11 end to end.
 
 ## 13. References
 

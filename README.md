@@ -93,27 +93,40 @@ unio-protocol/
 
 ### Stack
 
-- **`core/`: Rust.** Memory safety and one codebase for every platform: Android and iOS through `uniffi`, web through `wasm`, desktop and servers natively. Crypto from the RustCrypto and dalek crates (`ml-dsa`, `ed25519-dalek`, `blake3`, `sha2`); MLS through `openmls`.
+- **`core/`: Rust.** Memory safety and one codebase for every platform: Android and iOS through `uniffi`, web through `wasm`, desktop and servers natively. Crypto from the RustCrypto and dalek crates (`ml-dsa`, `ed25519-dalek`, `blake3`, `sha2`); MLS through `openmls` with the libcrux provider.
 - **`node/`: Rust** with `axum` (HTTP) and `quinn` (QUIC / HTTP/3). It shares the envelope, profile and chain validation code with `core/`.
 
 ## Quickstart
 
 ```bash
-cargo test -p unio-core                          # 34 tests: canonical CBOR, signatures, downgrade rules, chain, Merkle
+cargo run -p unio-core --example demo_conversa   # end-to-end demo (see below)
+cargo test -p unio-core                          # 47 tests: canonical CBOR, signatures, downgrade, chain, Merkle, MLS sealing
 cargo clippy -p unio-core --all-targets -- -D warnings
-pip install jsonschema && python3 spec/scripts/validate_examples.py
+pip install "jsonschema[format]" && python3 spec/scripts/validate_examples.py
 ```
+
+`demo_conversa` runs, with an assertion at every step:
+
+1. Alice (laptop + phone) and Bob form an MLS group under `UNIO-PQ-HYBRID-1` (X-Wing KEM; interim MLS suite 0x004D, [ADR 0001](docs/adr/0001-mls-sealing-openmls-xwing.md));
+2. sealed messages: the relay sees only the outer header; each device opens, authenticates (deniable or Ed25519 + ML-DSA-65) and chains the payload, and all clients show the same order;
+3. a relay drops the tail of Alice's stream and her signed checkpoint exposes it;
+4. delivery to `adapter.email` is refused without consent, allowed with a `downgrade_notice`, and refused under `UNIO-PQ-STRICT-1` even with one;
+5. an attachment is split into chunks, one is corrupted in transit and only that chunk is fetched again.
+
+Rust ≥ 1.89. On Windows, see [CONTRIBUTING](CONTRIBUTING.md#contributing).
 
 ## Roadmap
 
 | Version | Content |
 |---|---|
-| **v0.1** | Spec draft, schemas, `unio-core`: canonical CBOR, profiles, composite signatures, envelope, chain, checkpoints, Merkle tree ✅ · MLS sealing on `openmls` · backup bundle format |
+| **v0.1** | Spec draft, schemas, `unio-core`: canonical CBOR, profiles, composite signatures, envelope, chain, checkpoints, Merkle tree ✅ · MLS sealing on `openmls` (X-Wing) + `demo_conversa` ✅ · Commit processing, hedged ML-DSA, signed manifest · backup bundle format |
 | **v0.2** | `unio-node`: mailboxes, routing tokens, federation over HTTP/3, delivery receipts |
 | **v0.3** | E-mail reference adapter with consented downgrade · key transparency for manifests · `uniffi`/`wasm` bindings |
 | **v0.4** | `call.signal`, WebRTC + SFrame group calls (RFC 0004) |
 | **v0.5** | `hub` client · `payment.request` intents · `gov.*` alerts (RFC 0006) |
 | **v1.0** | External cryptographic audit, frozen wire format, conformance test suite |
+
+Detailed plan (2-week sprints, backlog, risks): [docs/planning/](docs/planning/ROADMAP.md). GitHub milestones and issues mirror it.
 
 ## Contributing
 
