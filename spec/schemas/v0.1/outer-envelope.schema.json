@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:unio:schema:v0.1:outer-envelope",
+  "title": "UNIO sealed envelope (outer header + payload)",
+  "description": "JSON projection of the sealed envelope. On the wire it is deterministic CBOR (RFC 8949 §4.2) and byte strings are CBOR byte strings; in JSON they are base64url without padding. Relays see only this object: sender, thread, tags and content live in the inner payload, sealed by MLS.",
+  "type": "object",
+  "required": ["outer", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "outer": { "$ref": "#/$defs/outer_header" },
+    "payload": {
+      "description": "MLS ciphertext of the canonical inner payload, or the canonical inner payload itself when confidentiality is public.",
+      "$ref": "#/$defs/base64url"
+    }
+  },
+  "$defs": {
+    "outer_header": {
+      "type": "object",
+      "required": [
+        "unio_version", "envelope_id", "routing_token", "epoch", "crypto_profile",
+        "confidentiality", "payload_size_bytes", "payload_hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unio_version": { "const": "0.1.0" },
+        "envelope_id": {
+          "description": "UUIDv7. Must equal envelope_id inside the inner payload.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "routing_token": {
+          "description": "Opaque mailbox token issued by the recipient's node. Never a DID, handle, phone number or e-mail address in clear.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,128}$"
+        },
+        "epoch": { "description": "MLS epoch of the group that sealed the payload.", "type": "integer", "minimum": 0 },
+        "crypto_profile": { "$ref": "#/$defs/crypto_profile" },
+        "confidentiality": { "enum": ["end_to_end", "public"] },
+        "payload_size_bytes": { "type": "integer", "minimum": 0 },
+        "payload_hash": { "$ref": "#/$defs/digest" },
+        "downgrade_notice": { "$ref": "#/$defs/downgrade_notice" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "confidentiality": { "const": "public" } } },
+          "then": { "not": { "required": ["downgrade_notice"] } }
+        },
+        {
+          "if": { "properties": { "crypto_profile": { "const": "UNIO-PQ-STRICT-1" } } },
+          "then": { "not": { "required": ["downgrade_notice"] } }
+        }
+      ]
+    },
+    "downgrade_notice": {
+      "description": "Explicit, auditable consent from the sender to let this envelope leave end-to-end encryption through one named adapter. Forbidden under UNIO-PQ-STRICT-1.",
+      "type": "object",
+      "required": ["target_adapter", "reason", "consented_by", "consented_at"],
+      "additionalProperties": false,
+      "properties": {
+        "target_adapter": { "type": "string", "pattern": "^adapter\\.[a-z0-9_.-]+$" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "consented_by": { "$ref": "#/$defs/did" },
+        "consented_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "crypto_profile": { "enum": ["UNIO-PQ-HYBRID-1", "UNIO-CHACHA-HYBRID-1", "UNIO-PQ-STRICT-1"] },
+    "digest": { "type": "string", "pattern": "^(blake3:[0-9a-f]{64}|sha384:[0-9a-f]{96})$" },
+    "did": { "type": "string", "pattern": "^did:(web|unio):[A-Za-z0-9._%:-]+$" },
+    "base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]*$" }
+  }
+}

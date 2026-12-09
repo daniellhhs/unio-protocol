@@ -2,16 +2,19 @@
 name = "unio-core"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.87"
 license = "Apache-2.0"
-description = "UNIO Protocol core: canonical envelope, hash chain, signatures"
+description = "UNIO Protocol core: canonical CBOR, crypto profiles, composite signatures, integrity chain, checkpoints, Merkle chunk tree"
+repository = "https://github.com/daniellhhs/unio-protocol"
 
 [dependencies]
 blake3 = "1"
-ed25519-dalek = { version = "2", features = ["rand_core"] }
+sha2 = "0.11"
+ed25519-dalek = "3"
+ml-dsa = "0.1"
+ciborium = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-base64 = "0.22"
-thiserror = "1"
-
-[dev-dependencies]
-rand = "0.8"
+serde_bytes = "0.11"
+hex = "0.4"
+thiserror = "2"

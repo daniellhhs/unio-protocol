@@ -1,87 +1,117 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://spec.unio.org/v0.1/manifest.schema.json",
-  "title": "UnioRoutingManifest",
-  "description": "Signed routing manifest served at /.well-known/unio.json",
+  "$id": "urn:unio:schema:v0.1:manifest",
+  "title": "UNIO identity and routing manifest",
+  "description": "Signed by the user's identity key and served next to the DID document (for did:web: https://<domain>/.well-known/unio.json). It lists device keys, delivery routes with their downgrade rules, privacy defaults and backup targets. The signature covers the deterministic CBOR encoding of the manifest without `signature`, under the domain tag UNIO/v0.1/manifest/signature.",
   "type": "object",
-  "required": ["unio_version", "did", "keys", "delivery", "signature"],
+  "required": ["unio_version", "did", "manifest_version", "issued_at", "devices", "routes", "privacy", "signature"],
   "additionalProperties": false,
   "properties": {
-    "unio_version": { "type": "string", "pattern": "^0\\.1\\.\\d+$" },
-    "did": { "type": "string", "pattern": "^did:unio:[A-Za-z0-9._:-]+$" },
-    "handles": { "type": "array", "items": { "type": "string", "pattern": "^@[^@\\s]+@[^@\\s]+$" } },
-    "keys": {
-      "type": "object",
-      "required": ["identity"],
-      "properties": {
-        "identity": { "$ref": "#/$defs/keyset" },
-        "devices": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["device_id", "keys"],
-            "properties": {
-              "device_id": { "type": "string" },
-              "keys": { "$ref": "#/$defs/keyset" },
-              "revoked": { "type": "boolean" }
-            }
-          }
+    "unio_version": { "const": "0.1.0" },
+    "did": { "$ref": "#/$defs/did" },
+    "manifest_version": { "description": "Increases with every change; receivers reject a lower value than the one they hold.", "type": "integer", "minimum": 1 },
+    "issued_at": { "type": "string", "format": "date-time" },
+    "handles": { "type": "array", "items": { "type": "string", "pattern": "^@[^@\\s]+@[^@\\s]+$" }, "uniqueItems": true },
+    "devices": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["device_id", "public_keys", "added_at"],
+        "additionalProperties": false,
+        "properties": {
+          "device_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+          "label": { "type": "string", "maxLength": 64 },
+          "public_keys": { "$ref": "#/$defs/identity_public_keys" },
+          "mls_key_package_uri": { "type": "string", "format": "uri" },
+          "added_at": { "type": "string", "format": "date-time" },
+          "revoked_at": { "type": "string", "format": "date-time" }
         }
       }
     },
-    "delivery": {
-      "type": "object",
-      "required": ["channels"],
-      "properties": {
-        "channels": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Ordered by priority; first reachable wins.",
-          "items": {
-            "type": "object",
-            "required": ["adapter", "address"],
-            "properties": {
-              "adapter": { "type": "string" },
-              "address": { "type": "string" },
-              "min_crypto_profile": { "enum": ["UNIO-CONSTRAINED-1", "UNIO-PQ-HYBRID-1", "UNIO-PQ-STRICT-1"] }
-            }
-          }
-        },
-        "require_pq": { "type": "boolean", "description": "If true, senders must not downgrade to UNIO-CONSTRAINED-1." }
+    "routes": {
+      "description": "Ordered by preference. Routes through adapters without UNIO E2EE are used only with an explicit downgrade_notice from the sender, and never under UNIO-PQ-STRICT-1.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["adapter", "address", "supports_unio_e2ee"],
+        "additionalProperties": false,
+        "properties": {
+          "adapter": { "type": "string", "pattern": "^(unio\\.native|adapter\\.[a-z0-9_.-]+)$" },
+          "address": { "description": "Node URL for unio.native; e-mail address, E.164 number or webhook URL for adapters.", "type": "string", "minLength": 1 },
+          "supports_unio_e2ee": { "type": "boolean" },
+          "accept_downgrade": { "description": "Whether the user accepts receiving downgraded (non-E2EE) copies through this route.", "type": "boolean", "default": false },
+          "public_alerts_only": { "description": "Use this route only for confidentiality=public envelopes (e.g. civil-defence alerts by SMS).", "type": "boolean", "default": false }
+        }
       }
     },
-    "privacy": { "type": "object" },
+    "privacy": {
+      "type": "object",
+      "required": ["accepted_profiles", "default_authentication", "accept_from"],
+      "additionalProperties": false,
+      "properties": {
+        "accepted_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/crypto_profile" }
+        },
+        "default_authentication": { "enum": ["identity_signature", "deniable"] },
+        "accept_from": { "enum": ["anyone", "contacts", "contacts_and_verified_institutions"] }
+      }
+    },
     "backup_targets": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["kind", "uri"],
+        "required": ["kind", "uri", "scope"],
+        "additionalProperties": false,
         "properties": {
-          "kind": { "enum": ["local", "sync_folder", "s3", "gdrive", "onedrive", "vps"] },
-          "uri": { "type": "string" }
+          "kind": { "enum": ["local", "sync_folder", "s3", "gdrive", "onedrive", "webdav", "vps"] },
+          "uri": { "type": "string", "minLength": 1 },
+          "scope": {
+            "description": "full, or a list of selectors (thread:<id>, tag:<name>, since:<date-time>).",
+            "oneOf": [
+              { "const": "full" },
+              { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^(thread|tag|since):.+$" } }
+            ]
+          },
+          "schedule": { "description": "Cron expression in UTC.", "type": "string" }
         }
       }
     },
-    "issued_at": { "type": "string", "format": "date-time" },
-    "signature": {
-      "type": "object",
-      "required": ["classical_ed25519"],
-      "properties": {
-        "classical_ed25519": { "type": "string" },
-        "pq_mldsa65": { "type": "string" }
-      }
-    }
+    "signature": { "$ref": "#/$defs/composite_signature" }
   },
   "$defs": {
-    "keyset": {
+    "identity_public_keys": {
       "type": "object",
-      "required": ["ed25519", "x25519"],
+      "required": ["profile", "ml_dsa"],
+      "additionalProperties": false,
       "properties": {
-        "ed25519": { "type": "string" },
-        "x25519": { "type": "string" },
-        "mldsa65": { "type": "string" },
-        "mlkem768": { "type": "string" }
-      }
-    }
+        "profile": { "$ref": "#/$defs/crypto_profile" },
+        "ed25519": { "$ref": "#/$defs/base64url" },
+        "ml_dsa": { "$ref": "#/$defs/base64url" }
+      },
+      "if": { "properties": { "profile": { "const": "UNIO-PQ-STRICT-1" } } },
+      "then": { "not": { "required": ["ed25519"] } },
+      "else": { "required": ["ed25519"] }
+    },
+    "composite_signature": {
+      "type": "object",
+      "required": ["profile", "ml_dsa"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": { "$ref": "#/$defs/crypto_profile" },
+        "ed25519": { "$ref": "#/$defs/base64url" },
+        "ml_dsa": { "$ref": "#/$defs/base64url" }
+      },
+      "if": { "properties": { "profile": { "const": "UNIO-PQ-STRICT-1" } } },
+      "then": { "not": { "required": ["ed25519"] } },
+      "else": { "required": ["ed25519"] }
+    },
+    "crypto_profile": { "enum": ["UNIO-PQ-HYBRID-1", "UNIO-CHACHA-HYBRID-1", "UNIO-PQ-STRICT-1"] },
+    "did": { "type": "string", "pattern": "^did:(web|unio):[A-Za-z0-9._%:-]+$" },
+    "base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" }
   }
 }
