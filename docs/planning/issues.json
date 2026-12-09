@@ -1,0 +1,659 @@
+{
+  "milestones": [
+    {
+      "title": "v0.1",
+      "description": "Núcleo selado: MLS selando o payload de ponta a ponta, assinatura hedged, manifest assinado e backup soberano. Demonstração: `cargo run -p unio-core --example demo_conversa` e `--example demo_backup` rodam na CI; RFC 0005 sai de esboço para rascunho completo."
+    },
+    {
+      "title": "v0.2",
+      "description": "unio-node: Mailboxes por `routing_token`, entrega, recibos e federação HTTP/3 entre dois nós. Demonstração: Teste de integração sobe dois `unio-node` locais e entrega um envelope selado de Alice (nó A) para Bob (nó B) com recibo."
+    },
+    {
+      "title": "v0.3",
+      "description": "Adapter de e-mail, transparência e bindings: Adapter de e-mail com downgrade consentido, log de transparência de manifests, bindings `uniffi` e `wasm`, primeira versão da suíte de conformidade. Demonstração: Mensagem sai do nó para uma caixa de e-mail de teste só com `downgrade_notice`; app de exemplo Android/iOS e página web abrem uma conversa usando o mesmo core."
+    },
+    {
+      "title": "v0.4",
+      "description": "Chamadas: `call.signal` dentro do grupo MLS, WebRTC 1:1 e SFU com SFrame (RFC 0004). Demonstração: Chamada de vídeo entre dois navegadores via SFU de teste; o SFU registra só quadros cifrados."
+    },
+    {
+      "title": "v0.5",
+      "description": "Hub e objetos de negócio: Cliente `hub`, `payment.request` (intenção) e `gov.*` (RFC 0006). Demonstração: Hub web mostra uma conversa, um pedido de pagamento com fallback de texto e um alerta público verificável offline."
+    },
+    {
+      "title": "v1.0",
+      "description": "Conformidade e auditoria: Formato de fio congelado, suíte de conformidade completa e auditoria criptográfica externa concluída. Demonstração: Relatório de auditoria publicado com achados críticos/altos resolvidos; implementação de terceiros passa na suíte de conformidade."
+    }
+  ],
+  "labels": [
+    "epic:devex",
+    "epic:mls",
+    "epic:assinaturas",
+    "epic:backup",
+    "epic:node",
+    "epic:email",
+    "epic:bindings",
+    "epic:transparencia",
+    "epic:conformidade",
+    "epic:chamadas",
+    "epic:objetos",
+    "epic:hub"
+  ],
+  "issues": [
+    {
+      "id": "US-001",
+      "title": "US-001 Interface PayloadSealer e erro SealError",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:mls",
+        "sprint-01"
+      ],
+      "body": "## US-001 — Interface `PayloadSealer` e erro `SealError`\n\nÉpico E1 · Sprint 01 · Marco v0.1 · Depende de: —\n\nCritérios de aceite:\n\n- [ ] Trait `PayloadSealer` com `seal(plaintext) -> ciphertext`, `open(epoch, ciphertext) -> Opened { plaintext, sender_identity }` e `epoch()`\n- [ ] Erros com `thiserror`; nenhum `unwrap` fora de testes\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": []
+    },
+    {
+      "id": "US-002",
+      "title": "US-002 MlsMember sobre openmls com a suite X-Wing",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:mls",
+        "sprint-01"
+      ],
+      "body": "## US-002 — `MlsMember` sobre `openmls` com a suite X-Wing\n\nÉpico E1 · Sprint 01 · Marco v0.1 · Depende de: US-001\n\nCritérios de aceite:\n\n- [ ] Perfis híbridos mapeiam para `MLS_256_XWING_CHACHA20POLY1305_SHA256_Ed25519` (0x004D), conforme ADR 0001\n- [ ] `UNIO-PQ-STRICT-1` devolve `SealError::SuitePending` (teste)\n- [ ] Alice cria grupo, adiciona dois membros por KeyPackage; todos abrem a mesma mensagem (teste)\n- [ ] Quem não é membro não abre (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-001"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "US-003 Selar e abrir envelope completo",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:mls",
+        "sprint-01"
+      ],
+      "body": "## US-003 — Selar e abrir envelope completo\n\nÉpico E1 · Sprint 01 · Marco v0.1 · Depende de: US-002\n\nCritérios de aceite:\n\n- [ ] `seal_envelope` produz `SealedEnvelope` com `epoch` do grupo e `payload_hash` do ciphertext\n- [ ] `open_envelope` verifica transporte, abre, confere cabeçalho (§4.4), vincula a credencial MLS a `sender_did#device_id`, autentica e encadeia\n- [ ] Payload com `sender_did` forjado por outro membro é rejeitado (teste)\n- [ ] `epoch` do cabeçalho diferente da mensagem MLS é rejeitado (teste)\n- [ ] JSON do cabeçalho externo não contém DID, `thread_id`, tags nem tipo do objeto (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-002"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "US-004 Exemplo demo_conversa ponta a ponta",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:mls",
+        "sprint-01"
+      ],
+      "body": "## US-004 — Exemplo `demo_conversa` ponta a ponta\n\nÉpico E1 · Sprint 01 · Marco v0.1 · Depende de: US-003\n\nCritérios de aceite:\n\n- [ ] `cargo run -p unio-core --example demo_conversa` termina com código 0\n- [ ] Mostra: grupo com 3 dispositivos, mensagens seladas, corte de cauda detectado, downgrade bloqueado/liberado, retransmissão de 1 bloco\n- [ ] CI roda o exemplo\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-003"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "US-005 Toolchain Windows documentada",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:devex",
+        "sprint-01"
+      ],
+      "body": "## US-005 — Toolchain Windows documentada\n\nÉpico E0 · Sprint 01 · Marco v0.1 · Depende de: —\n\nCritérios de aceite:\n\n- [ ] CONTRIBUTING explica GNU + WinLibs (ADR 0003)\n- [ ] Gates rodam no Windows e na CI Linux\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": []
+    },
+    {
+      "id": "US-006",
+      "title": "US-006 Commits de grupo: adicionar/remover membro e Update periódico",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:mls",
+        "sprint-02"
+      ],
+      "body": "## US-006 — Commits de grupo: adicionar/remover membro e Update periódico\n\nÉpico E1 · Sprint 02 · Marco v0.1 · Depende de: US-003\n\nCritérios de aceite:\n\n- [ ] Membro existente processa Commit de adição e de remoção e avança de epoch (teste)\n- [ ] Removido não abre mensagens do epoch seguinte (teste)\n- [ ] Política de Update: 7 dias ou 1.000 mensagens (RFC 0003 §5.3), com teste do gatilho\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-003"
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "US-007 ML-DSA hedged (FIPS 204)",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:assinaturas",
+        "sprint-02"
+      ],
+      "body": "## US-007 — ML-DSA hedged (FIPS 204)\n\nÉpico E2 · Sprint 02 · Marco v0.1 · Depende de: —\n\nCritérios de aceite:\n\n- [ ] Assinador usa `sign_randomized` com o CSPRNG do sistema\n- [ ] Duas assinaturas da mesma mensagem diferem e ambas verificam (teste)\n- [ ] RFC 0003 §6.3 atualizada; verificação inalterada\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": []
+    },
+    {
+      "id": "US-008",
+      "title": "US-008 Assinar e verificar o manifest",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:assinaturas",
+        "sprint-02"
+      ],
+      "body": "## US-008 — Assinar e verificar o manifest\n\nÉpico E2 · Sprint 02 · Marco v0.1 · Depende de: US-007\n\nCritérios de aceite:\n\n- [ ] Domínio `UNIO/v0.1/manifest/signature`; assinatura composta sobre CBOR canônico sem `signature`\n- [ ] Manifest com campo alterado não verifica (teste)\n- [ ] `manifest_version` menor que o último aceito é rejeitado (teste de rollback)\n- [ ] Exemplos de schema atualizados e válidos\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-007"
+      ]
+    },
+    {
+      "id": "US-009",
+      "title": "US-009 Revogação de dispositivo",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:assinaturas",
+        "sprint-02"
+      ],
+      "body": "## US-009 — Revogação de dispositivo\n\nÉpico E2 · Sprint 02 · Marco v0.1 · Depende de: US-008\n\nCritérios de aceite:\n\n- [ ] Payload de dispositivo com `revoked_at` anterior ao recebimento é rejeitado (teste)\n- [ ] Perfil do grupo precisa estar em `privacy.accepted_profiles` de cada membro (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-008"
+      ]
+    },
+    {
+      "id": "US-010",
+      "title": "US-010 Formato do bundle de backup",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:backup",
+        "sprint-03"
+      ],
+      "body": "## US-010 — Formato do bundle de backup\n\nÉpico E3 · Sprint 03 · Marco v0.1 · Depende de: US-008\n\nCritérios de aceite:\n\n- [ ] Manifest do bundle com `scope`, streams, checkpoints, raízes de blobs e raiz Merkle total\n- [ ] Assinado em `UNIO/v0.1/backup-bundle/signature` (teste de adulteração)\n- [ ] JSON Schema + exemplo válido e inválido\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-008"
+      ]
+    },
+    {
+      "id": "US-011",
+      "title": "US-011 Cifragem do bundle com segredo do usuário",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:backup",
+        "sprint-03"
+      ],
+      "body": "## US-011 — Cifragem do bundle com segredo do usuário\n\nÉpico E3 · Sprint 03 · Marco v0.1 · Depende de: US-010\n\nCritérios de aceite:\n\n- [ ] Chave derivada do segredo do usuário por KDF publicado (Argon2id, RFC 9106) e HKDF-SHA-384; AEAD do perfil\n- [ ] Segredo errado falha sem vazar qual bloco (teste)\n- [ ] ADR com parâmetros do KDF\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-010"
+      ]
+    },
+    {
+      "id": "US-012",
+      "title": "US-012 Export do bundle",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:backup",
+        "sprint-03"
+      ],
+      "body": "## US-012 — Export do bundle\n\nÉpico E3 · Sprint 03 · Marco v0.1 · Depende de: US-011\n\nCritérios de aceite:\n\n- [ ] Exporta streams de uma ou mais threads com checkpoint final\n- [ ] Blocos com tamanho padrão 1 MiB\n- [ ] Emite checkpoint ao terminar o export (RFC 0003 §9.4)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-011"
+      ]
+    },
+    {
+      "id": "US-013",
+      "title": "US-013 Restore com verificação Merkle e replay da cadeia",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:backup",
+        "sprint-04"
+      ],
+      "body": "## US-013 — Restore com verificação Merkle e replay da cadeia\n\nÉpico E3 · Sprint 04 · Marco v0.1 · Depende de: US-012\n\nCritérios de aceite:\n\n- [ ] Restaura num dispositivo novo só com o segredo\n- [ ] Bloco corrompido é identificado e pedido de novo sozinho (teste)\n- [ ] Replay pelo `ChainTracker` acusa lacuna e cauda cortada (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-012"
+      ]
+    },
+    {
+      "id": "US-014",
+      "title": "US-014 Exemplo demo_backup e RFC 0005 completa",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:backup",
+        "sprint-04"
+      ],
+      "body": "## US-014 — Exemplo `demo_backup` e RFC 0005 completa\n\nÉpico E3 · Sprint 04 · Marco v0.1 · Depende de: US-013\n\nCritérios de aceite:\n\n- [ ] `cargo run -p unio-core --example demo_backup` exporta, corrompe um bloco e restaura\n- [ ] RFC 0005 passa de esboço a rascunho\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-013"
+      ]
+    },
+    {
+      "id": "US-015",
+      "title": "US-015 Vetores de teste v0.1",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:conformidade",
+        "sprint-04"
+      ],
+      "body": "## US-015 — Vetores de teste v0.1\n\nÉpico E8 · Sprint 04 · Marco v0.1 · Depende de: US-008\n\nCritérios de aceite:\n\n- [ ] `spec/test-vectors/v0.1/` com CBOR canônico, assinaturas, cadeia e Merkle\n- [ ] Teste no core que lê os vetores\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-008"
+      ]
+    },
+    {
+      "id": "US-016",
+      "title": "US-016 Release v0.1.0",
+      "milestone": "v0.1",
+      "labels": [
+        "epic:devex",
+        "sprint-04"
+      ],
+      "body": "## US-016 — Release v0.1.0\n\nÉpico E0 · Sprint 04 · Marco v0.1 · Depende de: US-014, US-015\n\nCritérios de aceite:\n\n- [ ] Tag `v0.1.0`, CHANGELOG, README atualizado\n- [ ] Verificação de MSRV declarada na CI\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-014",
+        "US-015"
+      ]
+    },
+    {
+      "id": "US-020",
+      "title": "US-020 Esqueleto do unio-node (axum)",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-05"
+      ],
+      "body": "## US-020 — Esqueleto do `unio-node` (axum)\n\nÉpico E4 · Sprint 05 · Marco v0.2 · Depende de: US-016\n\nCritérios de aceite:\n\n- [ ] Crate `node` no workspace\n- [ ] `POST /v0/envelopes` valida com `verify_transport_integrity` do core e guarda na mailbox do `routing_token`\n- [ ] Envelope adulterado devolve 4xx (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-016"
+      ]
+    },
+    {
+      "id": "US-021",
+      "title": "US-021 Mailbox: busca e confirmação",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-05"
+      ],
+      "body": "## US-021 — Mailbox: busca e confirmação\n\nÉpico E4 · Sprint 05 · Marco v0.2 · Depende de: US-020\n\nCritérios de aceite:\n\n- [ ] Cliente busca e confirma (ack) envelopes da sua mailbox\n- [ ] Só o dono do token busca (autenticação por chave do dispositivo; teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-020"
+      ]
+    },
+    {
+      "id": "US-022",
+      "title": "US-022 Emissão e rotação de routing_token",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-06"
+      ],
+      "body": "## US-022 — Emissão e rotação de `routing_token`\n\nÉpico E4 · Sprint 06 · Marco v0.2 · Depende de: US-021\n\nCritérios de aceite:\n\n- [ ] Tokens opacos, rotacionáveis, sem DID em claro\n- [ ] Token antigo aceita entrega por janela configurável (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-021"
+      ]
+    },
+    {
+      "id": "US-023",
+      "title": "US-023 Persistência e retenção",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-06"
+      ],
+      "body": "## US-023 — Persistência e retenção\n\nÉpico E4 · Sprint 06 · Marco v0.2 · Depende de: US-021\n\nCritérios de aceite:\n\n- [ ] Armazenamento em disco (SQLite) com retenção configurável\n- [ ] Reinício do nó não perde envelopes não confirmados (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-021"
+      ]
+    },
+    {
+      "id": "US-024",
+      "title": "US-024 Recibos de entrega",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-06"
+      ],
+      "body": "## US-024 — Recibos de entrega\n\nÉpico E4 · Sprint 06 · Marco v0.2 · Depende de: US-021\n\nCritérios de aceite:\n\n- [ ] Recibo de entrega como objeto selado no grupo; o nó só vê envelope\n- [ ] Teste ponta a ponta com recibo\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-021"
+      ]
+    },
+    {
+      "id": "US-025",
+      "title": "US-025 Federação nó a nó por HTTP/3 (quinn)",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-07"
+      ],
+      "body": "## US-025 — Federação nó a nó por HTTP/3 (quinn)\n\nÉpico E4 · Sprint 07 · Marco v0.2 · Depende de: US-022, US-023\n\nCritérios de aceite:\n\n- [ ] Nó A entrega em nó B via HTTP/3 com TLS 1.3\n- [ ] Resolução do nó destino via manifest `did:web`\n- [ ] Teste com dois nós locais\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-022",
+        "US-023"
+      ]
+    },
+    {
+      "id": "US-026",
+      "title": "US-026 Fila de reentrega e backoff",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-07"
+      ],
+      "body": "## US-026 — Fila de reentrega e backoff\n\nÉpico E4 · Sprint 07 · Marco v0.2 · Depende de: US-025\n\nCritérios de aceite:\n\n- [ ] Falha temporária no nó B é reentregue com backoff (teste)\n- [ ] Recusa permanente vira erro visível ao remetente\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-025"
+      ]
+    },
+    {
+      "id": "US-027",
+      "title": "US-027 Endurecimento do nó",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:node",
+        "sprint-08"
+      ],
+      "body": "## US-027 — Endurecimento do nó\n\nÉpico E4 · Sprint 08 · Marco v0.2 · Depende de: US-025\n\nCritérios de aceite:\n\n- [ ] Limites de tamanho e taxa por token\n- [ ] Testes de abuso: envelope gigante, flood\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-025"
+      ]
+    },
+    {
+      "id": "US-028",
+      "title": "US-028 Release v0.2.0",
+      "milestone": "v0.2",
+      "labels": [
+        "epic:devex",
+        "sprint-08"
+      ],
+      "body": "## US-028 — Release v0.2.0\n\nÉpico E0 · Sprint 08 · Marco v0.2 · Depende de: US-026, US-027\n\nCritérios de aceite:\n\n- [ ] Imagem Docker do nó\n- [ ] Demo de dois nós documentada\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-026",
+        "US-027"
+      ]
+    },
+    {
+      "id": "US-030",
+      "title": "US-030 SDK de adapters",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:email",
+        "sprint-09"
+      ],
+      "body": "## US-030 — SDK de adapters\n\nÉpico E5 · Sprint 09 · Marco v0.3 · Depende de: US-028\n\nCritérios de aceite:\n\n- [ ] Trait de adapter com `authorize_delivery` obrigatório antes de qualquer envio\n- [ ] Adapter sem aviso consentido não recebe plaintext (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-028"
+      ]
+    },
+    {
+      "id": "US-031",
+      "title": "US-031 Adapter de e-mail: saída (SMTP)",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:email",
+        "sprint-09"
+      ],
+      "body": "## US-031 — Adapter de e-mail: saída (SMTP)\n\nÉpico E5 · Sprint 09 · Marco v0.3 · Depende de: US-030\n\nCritérios de aceite:\n\n- [ ] Entrega `text_fallback` (ou `rendered`) com link para o original verificável\n- [ ] Perfil estrito recusa (teste)\n- [ ] Teste com servidor SMTP local\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-030"
+      ]
+    },
+    {
+      "id": "US-032",
+      "title": "US-032 Adapter de e-mail: entrada",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:email",
+        "sprint-10"
+      ],
+      "body": "## US-032 — Adapter de e-mail: entrada\n\nÉpico E5 · Sprint 10 · Marco v0.3 · Depende de: US-031\n\nCritérios de aceite:\n\n- [ ] Resposta por e-mail vira payload marcado como não-E2EE na thread\n- [ ] Interface mostra o rebaixamento a todos os membros\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-031"
+      ]
+    },
+    {
+      "id": "US-033",
+      "title": "US-033 Bindings uniffi (Android/iOS)",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:bindings",
+        "sprint-11"
+      ],
+      "body": "## US-033 — Bindings `uniffi` (Android/iOS)\n\nÉpico E6 · Sprint 11 · Marco v0.3 · Depende de: US-016\n\nCritérios de aceite:\n\n- [ ] Core exposto: identidade, grupo, selar/abrir, cadeia\n- [ ] Teste Kotlin e Swift de ida e volta\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-016"
+      ]
+    },
+    {
+      "id": "US-034",
+      "title": "US-034 Bindings wasm (web)",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:bindings",
+        "sprint-12"
+      ],
+      "body": "## US-034 — Bindings `wasm` (web)\n\nÉpico E6 · Sprint 12 · Marco v0.3 · Depende de: US-016\n\nCritérios de aceite:\n\n- [ ] Pacote npm com selar/abrir\n- [ ] Teste em navegador headless\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-016"
+      ]
+    },
+    {
+      "id": "US-035",
+      "title": "US-035 Log de transparência de manifests",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:transparencia",
+        "sprint-13"
+      ],
+      "body": "## US-035 — Log de transparência de manifests\n\nÉpico E7 · Sprint 13 · Marco v0.3 · Depende de: US-008\n\nCritérios de aceite:\n\n- [ ] ADR do desenho (log Merkle append-only, provas de inclusão e consistência)\n- [ ] Cliente rejeita manifest sem prova de inclusão (teste)\n- [ ] Detecção de visão dividida entre dois clientes (teste)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-008"
+      ]
+    },
+    {
+      "id": "US-036",
+      "title": "US-036 Suíte de conformidade v0",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:conformidade",
+        "sprint-13"
+      ],
+      "body": "## US-036 — Suíte de conformidade v0\n\nÉpico E8 · Sprint 13 · Marco v0.3 · Depende de: US-015\n\nCritérios de aceite:\n\n- [ ] Executável que roda os vetores contra uma implementação externa via CLI\n- [ ] Core de referência passa 100%\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-015"
+      ]
+    },
+    {
+      "id": "US-037",
+      "title": "US-037 Release v0.3.0",
+      "milestone": "v0.3",
+      "labels": [
+        "epic:devex",
+        "sprint-13"
+      ],
+      "body": "## US-037 — Release v0.3.0\n\nÉpico E0 · Sprint 13 · Marco v0.3 · Depende de: US-032, US-033, US-034, US-035, US-036\n\nCritérios de aceite:\n\n- [ ] Notas de versão\n- [ ] Demo de e-mail e apps de exemplo\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-032",
+        "US-033",
+        "US-034",
+        "US-035",
+        "US-036"
+      ]
+    },
+    {
+      "id": "US-040",
+      "title": "US-040 Objeto call.signal no grupo MLS",
+      "milestone": "v0.4",
+      "labels": [
+        "epic:chamadas",
+        "sprint-14"
+      ],
+      "body": "## US-040 — Objeto `call.signal` no grupo MLS\n\nÉpico E9 · Sprint 14 · Marco v0.4 · Depende de: US-037\n\nCritérios de aceite:\n\n- [ ] offer/answer/ICE/hang-up como objetos tipados com `text_fallback`\n- [ ] Relay não vê SDP (teste do cabeçalho)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-037"
+      ]
+    },
+    {
+      "id": "US-041",
+      "title": "US-041 Chamada 1:1 WebRTC",
+      "milestone": "v0.4",
+      "labels": [
+        "epic:chamadas",
+        "sprint-15"
+      ],
+      "body": "## US-041 — Chamada 1:1 WebRTC\n\nÉpico E9 · Sprint 15 · Marco v0.4 · Depende de: US-040\n\nCritérios de aceite:\n\n- [ ] Dois navegadores conectam usando a sinalização UNIO\n- [ ] Teste automatizado headless\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-040"
+      ]
+    },
+    {
+      "id": "US-042",
+      "title": "US-042 SFU com SFrame (RFC 9605)",
+      "milestone": "v0.4",
+      "labels": [
+        "epic:chamadas",
+        "sprint-16"
+      ],
+      "body": "## US-042 — SFU com SFrame (RFC 9605)\n\nÉpico E9 · Sprint 16 · Marco v0.4 · Depende de: US-041\n\nCritérios de aceite:\n\n- [ ] Chaves de mídia derivadas do segredo de epoch MLS\n- [ ] SFU de teste só registra quadros cifrados\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-041"
+      ]
+    },
+    {
+      "id": "US-043",
+      "title": "US-043 RFC 0004 completa e release v0.4.0",
+      "milestone": "v0.4",
+      "labels": [
+        "epic:chamadas",
+        "sprint-16"
+      ],
+      "body": "## US-043 — RFC 0004 completa e release v0.4.0\n\nÉpico E9 · Sprint 16 · Marco v0.4 · Depende de: US-042\n\nCritérios de aceite:\n\n- [ ] RFC sai de esboço\n- [ ] Tag `v0.4.0`\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-042"
+      ]
+    },
+    {
+      "id": "US-050",
+      "title": "US-050 Hub: caixa de entrada unificada (web)",
+      "milestone": "v0.5",
+      "labels": [
+        "epic:hub",
+        "sprint-17"
+      ],
+      "body": "## US-050 — Hub: caixa de entrada unificada (web)\n\nÉpico E11 · Sprint 17 · Marco v0.5 · Depende de: US-034\n\nCritérios de aceite:\n\n- [ ] Lista threads, abre e envia mensagens usando os bindings wasm\n- [ ] Indicador visível de conversa não-E2EE\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-034"
+      ]
+    },
+    {
+      "id": "US-051",
+      "title": "US-051 payment.request (só intenção)",
+      "milestone": "v0.5",
+      "labels": [
+        "epic:objetos",
+        "sprint-18"
+      ],
+      "body": "## US-051 — `payment.request` (só intenção)\n\nÉpico E10 · Sprint 18 · Marco v0.5 · Depende de: US-037\n\nCritérios de aceite:\n\n- [ ] Schema com valor em string, moeda e trilhos; UNIO nunca move dinheiro\n- [ ] Fallback de texto com link do provedor regulado\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-037"
+      ]
+    },
+    {
+      "id": "US-052",
+      "title": "US-052 gov.alert e gov.notice públicos",
+      "milestone": "v0.5",
+      "labels": [
+        "epic:objetos",
+        "sprint-19"
+      ],
+      "body": "## US-052 — `gov.alert` e `gov.notice` públicos\n\nÉpico E10 · Sprint 19 · Marco v0.5 · Depende de: US-037\n\nCritérios de aceite:\n\n- [ ] Envelopes `public` sob perfil estrito, assinados e encadeados\n- [ ] Verificação offline (teste)\n- [ ] Formato de lista de confiança de autoridades (RFC 0006)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-037"
+      ]
+    },
+    {
+      "id": "US-053",
+      "title": "US-053 Hub: objetos ricos",
+      "milestone": "v0.5",
+      "labels": [
+        "epic:hub",
+        "sprint-20"
+      ],
+      "body": "## US-053 — Hub: objetos ricos\n\nÉpico E11 · Sprint 20 · Marco v0.5 · Depende de: US-050, US-051, US-052\n\nCritérios de aceite:\n\n- [ ] Renderiza `payment.request` e `gov.alert` com fallback\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-050",
+        "US-051",
+        "US-052"
+      ]
+    },
+    {
+      "id": "US-054",
+      "title": "US-054 Release v0.5.0",
+      "milestone": "v0.5",
+      "labels": [
+        "epic:devex",
+        "sprint-20"
+      ],
+      "body": "## US-054 — Release v0.5.0\n\nÉpico E0 · Sprint 20 · Marco v0.5 · Depende de: US-053\n\nCritérios de aceite:\n\n- [ ] Tag `v0.5.0`\n- [ ] RFC 0006 completa\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-053"
+      ]
+    },
+    {
+      "id": "US-060",
+      "title": "US-060 Congelamento do formato de fio",
+      "milestone": "v1.0",
+      "labels": [
+        "epic:conformidade",
+        "sprint-21"
+      ],
+      "body": "## US-060 — Congelamento do formato de fio\n\nÉpico E8 · Sprint 21 · Marco v1.0 · Depende de: US-054\n\nCritérios de aceite:\n\n- [ ] Suites MLS PQ finais da IETF adotadas (substituem 0x004D se houver codepoint final)\n- [ ] Assinatura composta alinhada ao LAMPS (novo perfil)\n- [ ] Schemas v1\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-054"
+      ]
+    },
+    {
+      "id": "US-061",
+      "title": "US-061 Suíte de conformidade completa",
+      "milestone": "v1.0",
+      "labels": [
+        "epic:conformidade",
+        "sprint-22"
+      ],
+      "body": "## US-061 — Suíte de conformidade completa\n\nÉpico E8 · Sprint 22 · Marco v1.0 · Depende de: US-060\n\nCritérios de aceite:\n\n- [ ] Cobre todas as regras MUST das RFCs 0001–0006\n- [ ] Uma implementação independente passa\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-060"
+      ]
+    },
+    {
+      "id": "US-062",
+      "title": "US-062 Preparação para auditoria externa",
+      "milestone": "v1.0",
+      "labels": [
+        "epic:conformidade",
+        "sprint-22"
+      ],
+      "body": "## US-062 — Preparação para auditoria externa\n\nÉpico E8 · Sprint 22 · Marco v1.0 · Depende de: US-060\n\nCritérios de aceite:\n\n- [ ] Modelo de ameaças atualizado, documentação de escopo, fuzzing do parser CBOR e do open\n- [ ] Contrato com auditor (decisão pendente)\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-060"
+      ]
+    },
+    {
+      "id": "US-063",
+      "title": "US-063 Auditoria e correções",
+      "milestone": "v1.0",
+      "labels": [
+        "epic:conformidade",
+        "sprint-23"
+      ],
+      "body": "## US-063 — Auditoria e correções\n\nÉpico E8 · Sprint 23 · Marco v1.0 · Depende de: US-062\n\nCritérios de aceite:\n\n- [ ] Achados críticos e altos corrigidos e retestados\n- [ ] Relatório publicado\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-062"
+      ]
+    },
+    {
+      "id": "US-064",
+      "title": "US-064 Release v1.0.0",
+      "milestone": "v1.0",
+      "labels": [
+        "epic:devex",
+        "sprint-24"
+      ],
+      "body": "## US-064 — Release v1.0.0\n\nÉpico E0 · Sprint 24 · Marco v1.0 · Depende de: US-061, US-063\n\nCritérios de aceite:\n\n- [ ] Tag `v1.0.0`\n- [ ] SECURITY.md com política de suporte\n\nPlanejamento: `docs/planning/BACKLOG.md`.\n",
+      "depends_on": [
+        "US-061",
+        "US-063"
+      ]
+    }
+  ]
+}
