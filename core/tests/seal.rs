@@ -2,11 +2,11 @@
 mod common;
 
 use common::{origin, signer, ALICE, THREAD};
-use unio_core::envelope::StreamOrigin;
+use unio_core::envelope::{RoutingInfo, StreamOrigin};
 use unio_core::{
     ciphersuite_for, open_envelope, seal_envelope, Authentication, ChainError, ChainTracker,
-    Checkpoint, CryptoProfile, IdentityPublicKeys, InnerPayload, MlsMember, PayloadSealer,
-    SealError, SealedEnvelope, TypedObject,
+    Checkpoint, Confidentiality, CryptoProfile, IdentityPublicKeys, InnerPayload, MlsMember,
+    PayloadSealer, SealError, SealedEnvelope, TypedObject,
 };
 
 const BOB: &str = "did:web:bob.example.net";
@@ -26,9 +26,15 @@ fn group() -> (MlsMember, MlsMember, MlsMember) {
     (laptop, phone, bob)
 }
 
-/// Every device uses the identity signer with seed 1 here; only the MLS keys differ.
-fn keys(_did: &str, _device: &str) -> Option<IdentityPublicKeys> {
-    Some(signer(PROFILE, 1).public_keys())
+/// Alice's laptop signs with seed 1; every other device has its own key (seed 9), so a lookup
+/// for the wrong device fails signature checks.
+fn keys(did: &str, device: &str) -> Option<IdentityPublicKeys> {
+    let seed = if (did, device) == (ALICE, "dev_laptop") {
+        1
+    } else {
+        9
+    };
+    Some(signer(PROFILE, seed).public_keys())
 }
 
 fn deniable(device_id: &str, body: &str) -> InnerPayload {
@@ -181,8 +187,78 @@ fn embedded_checkpoint_from_another_stream_is_refused() {
     payload.checkpoint =
         Some(Checkpoint::for_head(&other, "2026-12-09T15:00:01Z", &alice).unwrap());
     let envelope = seal(&mut laptop, &payload);
+    let mut tracker = ChainTracker::new();
     assert_eq!(
-        open_envelope(&mut bob, &envelope, keys, &mut ChainTracker::new()),
+        open_envelope(&mut bob, &envelope, keys, &mut tracker),
         Err(SealError::Chain(ChainError::WrongStream))
     );
+    // A rejected envelope must not consume the seq_no.
+    assert_eq!(tracker.head_seq_no(&payload.chain_key()), None);
+}
+
+#[test]
+fn payload_profile_must_be_the_group_profile() {
+    let (mut laptop, _, mut bob) = group();
+    let mut chacha = deniable("dev_laptop", "outro perfil");
+    chacha.crypto_profile = CryptoProfile::ChachaHybrid1;
+    assert_eq!(
+        seal_envelope(&mut laptop, "rt", &chacha, None).err(),
+        Some(SealError::ProfileMismatch {
+            group: "UNIO-PQ-HYBRID-1",
+            payload: "UNIO-CHACHA-HYBRID-1"
+        })
+    );
+    // A sender that bypasses seal_envelope is caught on open.
+    let ciphertext = laptop.seal(&chacha.canonical_bytes().unwrap()).unwrap();
+    let routing = RoutingInfo {
+        envelope_id: chacha.envelope_id.clone(),
+        routing_token: "rt".to_owned(),
+        epoch: laptop.epoch(),
+        crypto_profile: CryptoProfile::ChachaHybrid1,
+        confidentiality: Confidentiality::EndToEnd,
+        downgrade_notice: None,
+    };
+    let envelope = SealedEnvelope::assemble(routing, ciphertext).unwrap();
+    let mut tracker = ChainTracker::new();
+    assert!(matches!(
+        open_envelope(&mut bob, &envelope, keys, &mut tracker),
+        Err(SealError::ProfileMismatch { .. })
+    ));
+    assert_eq!(tracker.head_seq_no(&chacha.chain_key()), None);
+}
+
+#[test]
+fn public_envelopes_are_not_opened_as_conversation_messages() {
+    let (mut laptop, _, mut bob) = group();
+    // Bob re-wraps a private payload he opened as if Alice had published it.
+    let sealed = seal(&mut laptop, &deniable("dev_laptop", "privado"));
+    let payload = deniable("dev_laptop", "privado").canonical_bytes().unwrap();
+    let routing = RoutingInfo {
+        envelope_id: sealed.outer.envelope_id.clone(),
+        routing_token: "rt".to_owned(),
+        epoch: sealed.outer.epoch,
+        crypto_profile: PROFILE,
+        confidentiality: Confidentiality::Public,
+        downgrade_notice: None,
+    };
+    let rewrapped = SealedEnvelope::assemble(routing, payload).unwrap();
+    assert_eq!(
+        open_envelope(&mut bob, &rewrapped, keys, &mut ChainTracker::new()),
+        Err(SealError::PublicEnvelope)
+    );
+}
+
+#[test]
+fn member_identities_must_be_unambiguous_and_unique() {
+    assert!(matches!(
+        MlsMember::new(PROFILE, ALICE, "dev#x").err(),
+        Some(SealError::InvalidMemberIdentity(_))
+    ));
+    let (mut laptop, _, _) = group();
+    // Eve publishes a KeyPackage that claims to be Alice's laptop.
+    let eve = MlsMember::new(PROFILE, ALICE, "dev_laptop").unwrap();
+    assert!(matches!(
+        laptop.add_members(&[eve.key_package().unwrap()]),
+        Err(SealError::InvalidMemberIdentity(_))
+    ));
 }

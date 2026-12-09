@@ -16,7 +16,7 @@ use openmls_libcrux_crypto::Provider;
 use openmls_traits::OpenMlsProvider;
 
 use crate::profile::CryptoProfile;
-use crate::seal::{member_identity, Opened, PayloadSealer, SealError};
+use crate::seal::{is_valid_member_identity, member_identity, Opened, PayloadSealer, SealError};
 
 /// MLS ciphersuite that carries `profile` today (ADR 0001).
 pub fn ciphersuite_for(profile: CryptoProfile) -> Result<Ciphersuite, SealError> {
@@ -48,12 +48,15 @@ impl MlsMember {
         device_id: &str,
     ) -> Result<Self, SealError> {
         let ciphersuite = ciphersuite_for(profile)?;
+        let identity = member_identity(sender_did, device_id);
+        if !is_valid_member_identity(&identity) {
+            return Err(SealError::InvalidMemberIdentity(identity));
+        }
         let provider = Provider::new().map_err(mls)?;
         let signer = SignatureKeyPair::new(ciphersuite.signature_algorithm()).map_err(mls)?;
         signer.store(provider.storage()).map_err(mls)?;
-        let identity = member_identity(sender_did, device_id).into_bytes();
         let credential = CredentialWithKey {
-            credential: BasicCredential::new(identity).into(),
+            credential: BasicCredential::new(identity.into_bytes()).into(),
             signature_key: signer.to_public_vec().into(),
         };
         Ok(Self {
@@ -112,6 +115,20 @@ impl MlsMember {
             .map(|bytes| self.validated_key_package(bytes))
             .collect::<Result<Vec<_>, _>>()?;
         let group = self.group.as_mut().ok_or(SealError::NoGroup)?;
+        // ADR 0002 only holds if each `did#device` is a single, unambiguous leaf.
+        let mut identities: Vec<Vec<u8>> = group
+            .members()
+            .map(|member| member.credential.serialized_content().to_vec())
+            .collect();
+        for key_package in &key_packages {
+            let identity = key_package.leaf_node().credential().serialized_content();
+            let text = String::from_utf8_lossy(identity).into_owned();
+            if !is_valid_member_identity(&text) || identities.iter().any(|known| known == identity)
+            {
+                return Err(SealError::InvalidMemberIdentity(text));
+            }
+            identities.push(identity.to_vec());
+        }
         let (_commit, welcome, _group_info) = group
             .add_members(&self.provider, &self.signer, &key_packages)
             .map_err(mls)?;
@@ -154,6 +171,10 @@ impl MlsMember {
 }
 
 impl PayloadSealer for MlsMember {
+    fn profile(&self) -> CryptoProfile {
+        self.profile
+    }
+
     fn epoch(&self) -> u64 {
         self.group
             .as_ref()
@@ -196,7 +217,9 @@ impl PayloadSealer for MlsMember {
                 plaintext: message.into_bytes(),
                 sender_identity,
             }),
-            _ => Err(SealError::NotApplicationMessage),
+            // shortcut: staged Commits/Proposals are dropped, leaving this member on the old
+            // epoch; US-006 merges them.
+            _ => Err(SealError::UnexpectedHandshake),
         }
     }
 }

@@ -73,7 +73,8 @@ Critérios de aceite:
 
 - `core/src/seal.rs`: `PayloadSealer`, `SealError`, `seal_envelope` e `open_envelope` (transporte → abrir → cabeçalho → vínculo do remetente MLS → autenticação → cadeia → checkpoint embutido).
 - `core/src/mls.rs`: `MlsMember` sobre `openmls` 0.8.3 + libcrux; perfis híbridos → suite X-Wing 0x004D; perfil estrito → `SuitePending` (ADR 0001). Vínculo credencial ↔ `sender_did#device_id` (ADR 0002).
-- `core/tests/seal.rs`: 10 testes novos (44 no total). O teste de vínculo do remetente foi conferido por mutação: falha sem a regra.
+- `core/tests/seal.rs`: 13 testes novos (47 no total). O teste de vínculo do remetente foi conferido por mutação: falha sem a regra.
+- Revisão read-only (`revisor`) achou 7 problemas, todos corrigidos neste PR: checkpoint validado antes de avançar a cadeia; perfil do payload igual ao do grupo; `open_envelope` recusa envelopes `public` (caminho próprio na US-052); identidade MLS única e sem ambiguidade; erro próprio para mensagens de handshake; testes para cada regra.
 - `core/examples/demo_conversa.rs`: as 5 cenas pedidas, cada uma com `assert`; roda na CI.
 - RFC 0003 §§2, 4 e 12 atualizadas (suite interina, regras 4.5 e 4.6). CONTRIBUTING com a toolchain Windows (ADR 0003). README com Quickstart e Roadmap novos.
 - `rust-version` corrigido para 1.89 (o `sha2` 0.11 já exigia 1.88 e o libcrux puxa `uuid` 1.89).

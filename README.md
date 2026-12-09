@@ -100,7 +100,7 @@ unio-protocol/
 
 ```bash
 cargo run -p unio-core --example demo_conversa   # end-to-end demo (see below)
-cargo test -p unio-core                          # 44 tests: canonical CBOR, signatures, downgrade, chain, Merkle, MLS sealing
+cargo test -p unio-core                          # 47 tests: canonical CBOR, signatures, downgrade, chain, Merkle, MLS sealing
 cargo clippy -p unio-core --all-targets -- -D warnings
 pip install "jsonschema[format]" && python3 spec/scripts/validate_examples.py
 ```

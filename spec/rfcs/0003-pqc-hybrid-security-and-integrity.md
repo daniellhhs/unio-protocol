@@ -87,7 +87,10 @@ Rules:
 3. `payload_hash = H(payload)` and `payload_size_bytes` let every hop detect corruption without being able to read the payload. `H` is the profile's hash.
 4. After opening the payload, the receiver MUST check that `envelope_id`, `crypto_profile` and `unio_version` in the inner payload equal those of the outer header. This stops a relay from moving a valid payload into a different header.
 5. The receiver MUST check that the outer `epoch` equals the epoch of the MLS message.
-6. The MLS credential of a device is `sender_did#device_id`. After opening, the receiver MUST check that the MLS-authenticated sender equals `sender_did#device_id` of the inner payload; otherwise one group member could write into another member's stream (see `docs/adr/0002-mls-credential-binds-sender.md`).
+6. The MLS credential of a device is `sender_did#device_id`. After opening, the receiver MUST check that the MLS-authenticated sender equals `sender_did#device_id` of the inner payload; otherwise one group member could write into another member's stream (see `docs/adr/0002-mls-credential-binds-sender.md`). A group MUST NOT hold two leaves with the same identity, and `device_id` MUST NOT contain `#`.
+7. The inner payload's `crypto_profile` MUST equal the profile of the group it was opened in (§3). A payload under any other profile is rejected, even if its signature verifies.
+8. A receiver MUST check every signature in the payload, including an embedded checkpoint's, before the payload advances the chain (§9.3), so a rejected envelope never consumes a `seq_no`.
+9. `public` envelopes are never opened as conversation messages; they follow RFC 0006. Otherwise a member could re-wrap a private, signed payload as if its author had published it.
 
 ## 5. Key agreement and group state
 
