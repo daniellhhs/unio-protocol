@@ -1,0 +1,13 @@
+skills:
+  - bs-qualidade-codigo
+  - bs-revisao-codigo
+  - bs-retro-learn
+agents:
+  - orquestrador
+  - implementador
+  - revisor
+  - verificador
+  - designer
+hooks:
+  - lefthook
+  - claude-code

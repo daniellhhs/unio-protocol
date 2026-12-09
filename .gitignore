@@ -1,0 +1,5 @@
+.claude/
+.agent/
+.agents/
+target/
+Cargo.lock.bak

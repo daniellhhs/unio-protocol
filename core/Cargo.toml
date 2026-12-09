@@ -1,0 +1,17 @@
+[package]
+name = "unio-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "UNIO Protocol core: canonical envelope, hash chain, signatures"
+
+[dependencies]
+blake3 = "1"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+thiserror = "1"
+
+[dev-dependencies]
+rand = "0.8"

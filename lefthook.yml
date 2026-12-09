@@ -1,0 +1,42 @@
+# ---
+# id: hook-lefthook-template
+# type: hook
+# scope: hooks
+# phase: [verify]
+# not_for: [plan, retro]
+# triggers: [pre-commit, pre-push, lefthook, git hook, gitleaks]
+# depends_on: ["[[tool-check-config-drift]]", "[[tool-check-migrations-acl]]", "[[tool-check-assets-links]]", "[[tool-check-tenant-locks]]", "[[tool-check-env-quirks]]", "[[tool-generate-context-map]]", "[[tool-test-failures]]", "[[tool-check-compose-hardening]]", "[[tool-check-webhooks-signed]]", "[[tool-check-flaky-tests]]", "[[tool-check-skill-security]]"]
+# ---
+
+pre-commit:
+  parallel: true
+  commands:
+    skill-security:
+      run: bs-brain check skill-security .
+    config-drift:
+      run: bs-brain check config-drift .
+    assets-links:
+      run: bs-brain check assets-links .
+    gitleaks-staged:
+      run: gitleaks protect --staged --no-banner
+    test-failures:
+      run: bs-brain check test-failures .
+    context-map:
+      glob: "{Program.cs,*Module.cs,**/Migrations/*.sql,**/App.tsx,compose*.yaml}"
+      run: bs-brain check context-map .
+
+pre-push:
+  parallel: true
+  commands:
+    migrations-acl:
+      run: bs-brain check migrations-acl .
+    tenant-locks:
+      run: bs-brain check tenant-locks .
+    env-quirks:
+      run: bs-brain check env-quirks .
+    compose-hardening:
+      run: bs-brain check compose-hardening .
+    webhooks-signed:
+      run: bs-brain check webhooks-signed .
+    flaky-tests:
+      run: bs-brain check flaky-tests .

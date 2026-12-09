@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spec.unio.org/v0.1/manifest.schema.json",
+  "title": "UnioRoutingManifest",
+  "description": "Signed routing manifest served at /.well-known/unio.json",
+  "type": "object",
+  "required": ["unio_version", "did", "keys", "delivery", "signature"],
+  "additionalProperties": false,
+  "properties": {
+    "unio_version": { "type": "string", "pattern": "^0\\.1\\.\\d+$" },
+    "did": { "type": "string", "pattern": "^did:unio:[A-Za-z0-9._:-]+$" },
+    "handles": { "type": "array", "items": { "type": "string", "pattern": "^@[^@\\s]+@[^@\\s]+$" } },
+    "keys": {
+      "type": "object",
+      "required": ["identity"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/keyset" },
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["device_id", "keys"],
+            "properties": {
+              "device_id": { "type": "string" },
+              "keys": { "$ref": "#/$defs/keyset" },
+              "revoked": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "required": ["channels"],
+      "properties": {
+        "channels": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Ordered by priority; first reachable wins.",
+          "items": {
+            "type": "object",
+            "required": ["adapter", "address"],
+            "properties": {
+              "adapter": { "type": "string" },
+              "address": { "type": "string" },
+              "min_crypto_profile": { "enum": ["UNIO-CONSTRAINED-1", "UNIO-PQ-HYBRID-1", "UNIO-PQ-STRICT-1"] }
+            }
+          }
+        },
+        "require_pq": { "type": "boolean", "description": "If true, senders must not downgrade to UNIO-CONSTRAINED-1." }
+      }
+    },
+    "privacy": { "type": "object" },
+    "backup_targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "uri"],
+        "properties": {
+          "kind": { "enum": ["local", "sync_folder", "s3", "gdrive", "onedrive", "vps"] },
+          "uri": { "type": "string" }
+        }
+      }
+    },
+    "issued_at": { "type": "string", "format": "date-time" },
+    "signature": {
+      "type": "object",
+      "required": ["classical_ed25519"],
+      "properties": {
+        "classical_ed25519": { "type": "string" },
+        "pq_mldsa65": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "keyset": {
+      "type": "object",
+      "required": ["ed25519", "x25519"],
+      "properties": {
+        "ed25519": { "type": "string" },
+        "x25519": { "type": "string" },
+        "mldsa65": { "type": "string" },
+        "mlkem768": { "type": "string" }
+      }
+    }
+  }
+}
